@@ -70,6 +70,8 @@ def test_api_lists_shipments_predicts_and_handles_missing_records(tmp_path):
         assert "Shipment delay lookup" in client.get("/").text
 
 
+
+
 def test_api_reports_untrained_model(tmp_path):
     data_path = tmp_path / "sample.csv"
     generate_sample_data(data_path, rows=40)
