@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { api, errorMessage, type DecisionRecord } from "@/lib/api";
+import { api, errorMessage, type DecisionRecord, type DecisionStatus } from "@/lib/api";
 import {
   Button,
   EmptyState,
@@ -23,14 +23,18 @@ export function DecisionLog({
 }: {
   onNotify: (kind: "success" | "error", title: string, body?: string) => void;
 }) {
-  const { data, error, loading, reload } = useApi(() => api.decisions(), "decisions");
-  const [filter, setFilter] = useState<"all" | "pending" | "evaluated">("all");
+  const [filter, setFilter] = useState<"all" | DecisionStatus>("all");
+  const { data, error, loading, reload } = useApi(
+    () => api.decisions(filter === "all" ? undefined : filter),
+    `decisions-${filter}`,
+  );
   const [targetId, setTargetId] = useState<string>("");
   const [cost, setCost] = useState("");
   const [delay, setDelay] = useState("");
   const [saving, setSaving] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
 
+  // The server applies the status filter; the client-side check only hides stale rows while a refetch is in flight.
   const rows = (data ?? []).filter((d) => filter === "all" || d.status === filter);
   const pending = (data ?? []).filter((d) => d.status === "pending");
 
@@ -99,10 +103,10 @@ export function DecisionLog({
       >
         {error && <ErrorState message={error} onRetry={reload} />}
         {!data && loading && <LoadingState label="Loading decisions…" />}
-        {data && data.length === 0 && (
+        {data && data.length === 0 && filter === "all" && (
           <EmptyState title="No decisions yet">Execute a prescription from the Prescriptions tab to start the loop.</EmptyState>
         )}
-        {data && data.length > 0 && rows.length === 0 && <EmptyState title={`No ${filter} decisions`} />}
+        {data && (filter !== "all" || data.length > 0) && rows.length === 0 && !loading && <EmptyState title={`No ${filter} decisions`} />}
         {rows.length > 0 && (
           <div className="-mx-4 overflow-x-auto sm:mx-0">
             <table className="w-full min-w-[960px] text-left text-sm">
@@ -191,7 +195,7 @@ export function DecisionLog({
         subtitle="Manually enter what the decision really cost. Realised total = actual spend + actual delay × daily penalty."
       >
         <form id="outcome-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Decision" htmlFor="o-decision" hint={`${pending.length} pending`}>
+          <Field label="Decision" htmlFor="o-decision" hint={filter === "evaluated" ? "showing evaluated" : `${pending.length} pending`}>
             <select id="o-decision" className={inputClass} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
               <option value="">Select decision…</option>
               {(data ?? []).map((d) => (
