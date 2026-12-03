@@ -36,6 +36,36 @@ def test_data_cleaning_deduplicates_and_rejects_bad_cost(tmp_path):
         load_and_prepare_data(path)
 
 
+@pytest.mark.parametrize("column", ["weather_disruption", "port_congestion", "supplier_disruption"])
+def test_data_cleaning_rejects_non_binary_disruption_flags(tmp_path, column):
+    path = tmp_path / "shipments.csv"
+    generate_sample_data(path, rows=80)
+    frame = pd.read_csv(path)
+    frame.loc[0, column] = 2
+    frame.to_csv(path, index=False)
+    with pytest.raises(ValueError, match=f"{column} must contain only 0 or 1"):
+        load_and_prepare_data(path)
+
+
+def test_data_cleaning_rejects_promise_before_order(tmp_path):
+    path = tmp_path / "shipments.csv"
+    generate_sample_data(path, rows=80)
+    frame = pd.read_csv(path)
+    frame.loc[0, "promised_delivery_date"] = "2023-01-01"
+    frame.loc[0, "order_date"] = "2023-01-10"
+    frame.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="promised_delivery_date cannot be before order_date"):
+        load_and_prepare_data(path)
+
+
+def test_data_loading_rejects_missing_required_columns(tmp_path):
+    path = tmp_path / "shipments.csv"
+    generate_sample_data(path, rows=80)
+    pd.read_csv(path).drop(columns=["shipping_cost", "port_congestion"]).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="missing required columns: port_congestion, shipping_cost"):
+        load_and_prepare_data(path)
+
+
 def test_training_saves_model_and_metrics(tmp_path):
     data_path = tmp_path / "sample.csv"
     artifact_dir = tmp_path / "artifacts"
