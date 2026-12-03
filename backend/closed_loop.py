@@ -306,14 +306,26 @@ def roi_analytics(conn: sqlite3.Connection, action_labels: dict[str, str]) -> di
 # --------------------------------------------------------------------------- CLI
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
     from backend.main import DATABASE_PATH, DATA_PATH, MODEL_PATH
 
-    conn = db.connect(DATABASE_PATH)
+    parser = argparse.ArgumentParser(description="Evaluate pending decisions and retrain if the trigger fires.")
+    parser.add_argument(
+        "--no-force",
+        dest="force",
+        action="store_false",
+        help=f"only evaluate decisions older than the evaluation horizon ({EVALUATION_HORIZON})",
+    )
+    parser.add_argument("--db", type=Path, default=DATABASE_PATH, help="SQLite database path")
+    args = parser.parse_args(argv)
+
+    conn = db.connect(args.db)
     try:
         db.init_db(conn)
         db.seed_shipments(conn, DATA_PATH)
-        result = run_closed_loop(conn, data_path=DATA_PATH, model_path=MODEL_PATH, force=True)
+        result = run_closed_loop(conn, data_path=DATA_PATH, model_path=MODEL_PATH, force=args.force)
     finally:
         conn.close()
     print(f"Evaluated {result['evaluated']} pending decision(s)")
