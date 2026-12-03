@@ -14,7 +14,7 @@ import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from backend import closed_loop, db
 from ml.data import shipment_features
@@ -35,7 +35,13 @@ HIDDEN_SHIPMENT_FIELDS = {"actual_delivery_date"}  # post-outcome field, never s
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 
 
-class ShipmentInput(BaseModel):
+class StrictBody(BaseModel):
+    """Request body that rejects unknown keys, so a typo like ``budjet`` is a 422, not ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ShipmentInput(StrictBody):
     supplier: Name
     product: Name
     shipping_method: Name
@@ -53,14 +59,14 @@ class ShipmentInput(BaseModel):
         return self
 
 
-class ConstraintsInput(BaseModel):
+class ConstraintsInput(StrictBody):
     budget: float | None = Field(default=None, ge=0)
     max_delay_days: float | None = Field(default=None, ge=0)
     daily_delay_penalty: float | None = Field(default=None, ge=0)
     order_value: float | None = Field(default=None, ge=0)
 
 
-class DecisionInput(BaseModel):
+class DecisionInput(StrictBody):
     prescription_id: int
     option_rank: int = Field(ge=1)
     decided_by: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
@@ -72,12 +78,12 @@ class DecisionInput(BaseModel):
         return self
 
 
-class OutcomeInput(BaseModel):
+class OutcomeInput(StrictBody):
     actual_cost: float = Field(ge=0)
     actual_delay_days: float = Field(ge=0)
 
 
-class EvaluateInput(BaseModel):
+class EvaluateInput(StrictBody):
     force: bool = False
 
 

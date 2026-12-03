@@ -182,6 +182,8 @@ def test_not_found_and_validation_errors(env):
     assert client.post(
         "/api/decisions", json={"prescription_id": prescription["prescription_id"], "option_rank": 9}
     ).status_code == 422
+    typo = client.post("/api/shipments/SP-00001/prescriptions", json={"budjet": 100})
+    assert typo.status_code == 422 and "budjet" in typo.text
     too_long = {"prescription_id": prescription["prescription_id"], "option_rank": 1, "decided_by": "x" * 101}
     assert client.post("/api/decisions", json=too_long).status_code == 422
     blank = client.post(
