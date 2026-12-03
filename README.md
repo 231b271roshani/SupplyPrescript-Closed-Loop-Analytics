@@ -106,6 +106,23 @@ python -m pytest -q
 
 The closed loop can also be run from the command line: `python -m backend.closed_loop`.
 
+## API at a glance
+
+Full contract in [`docs/API.md`](docs/API.md); interactive docs at `/docs` while the API runs.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | API/model status, shipment and pending-decision counts |
+| `GET /api/shipments` | risk queue (filters: `supplier`, `shipping_method`, `risk_level`) |
+| `POST /api/predict` | score an ad-hoc shipment |
+| `GET /api/actions` | mitigation catalogue with current cost multipliers |
+| `POST /api/shipments/{id}/prescriptions` | top-3 mitigation plans under the given constraints |
+| `POST /api/decisions` | execute a plan (write-back `INSERT`) |
+| `GET /api/decisions[?status=]`, `GET /api/decisions/{id}` | decision log |
+| `POST /api/decisions/{id}/outcome` | enter a real outcome (once per decision) |
+| `POST /api/closed-loop/evaluate` | evaluate outcomes, recalibrate, maybe retrain |
+| `GET /api/analytics/roi`, `GET /api/calibration`, `GET /api/model` | closed-loop analytics |
+
 ## Week-wise plan coverage
 
 | Week | ML & optimization engine | Operational UI & write-back |
