@@ -287,10 +287,13 @@ def create_app(
     def decision_outcome(
         decision_id: int, body: OutcomeInput, conn: sqlite3.Connection = Depends(get_conn)
     ) -> dict:
-        record = closed_loop.record_manual_outcome(conn, decision_id, body.actual_cost, body.actual_delay_days)
-        if record is None:
+        existing = db.get_decision(conn, decision_id)
+        if existing is None:
             raise HTTPException(status_code=404, detail=f"Decision {decision_id} not found")
-        return record
+        if existing["status"] == "evaluated":
+            # A second outcome would double-count calibration and feedback rows.
+            raise HTTPException(status_code=409, detail=f"Decision {decision_id} already has an outcome")
+        return closed_loop.record_manual_outcome(conn, decision_id, body.actual_cost, body.actual_delay_days)
 
     # ------------------------------------------------------------------ closed loop & analytics
 

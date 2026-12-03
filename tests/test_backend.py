@@ -159,6 +159,16 @@ def test_manual_outcome_entry(env):
         assert conn.execute("SELECT status, actual_cost FROM decisions").fetchone() == ("evaluated", 1000.0)
         assert conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0] == 1
 
+    # A second outcome for the same decision is rejected and changes nothing.
+    again = client.post(
+        f"/api/decisions/{decision['decision_id']}/outcome",
+        json={"actual_cost": 5.0, "actual_delay_days": 0.0},
+    )
+    assert again.status_code == 409
+    with sqlite3.connect(database_path) as conn:
+        assert conn.execute("SELECT actual_cost FROM decisions").fetchone() == (1000.0,)
+        assert conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0] == 1
+
 
 def test_not_found_and_validation_errors(env):
     client, _ = env
