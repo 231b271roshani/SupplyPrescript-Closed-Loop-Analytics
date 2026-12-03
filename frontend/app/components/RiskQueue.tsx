@@ -21,6 +21,52 @@ import { useApi } from "./useApi";
 type RiskFilter = "all" | RiskLevel;
 type SortKey = "prob_desc" | "prob_asc" | "id";
 
+const CSV_HEADERS = [
+  "shipment_id",
+  "supplier",
+  "product",
+  "shipping_method",
+  "promised_delivery_date",
+  "delay_probability",
+  "predicted_delay_days",
+  "risk_level",
+];
+
+function csvField(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function downloadCsv(rows: Shipment[]) {
+  const lines = [CSV_HEADERS.join(",")];
+  for (const s of rows) {
+    lines.push(
+      [
+        s.shipment_id,
+        s.supplier,
+        s.product,
+        s.shipping_method,
+        s.promised_delivery_date,
+        s.delay_probability,
+        s.predicted_delay_days,
+        s.risk_level,
+      ]
+        .map(csvField)
+        .join(","),
+    );
+  }
+  const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `risk-queue-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function RiskQueue({
   selectedId,
   onSelect,
@@ -89,9 +135,14 @@ export function RiskQueue({
         title="Shipment risk queue"
         subtitle="Predicted delay risk for open shipments. Select one to generate prescriptions."
         actions={
-          <Button variant="secondary" onClick={reload} disabled={loading}>
-            {loading ? <Spinner label="Refreshing" /> : "↻"} Refresh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => downloadCsv(rows)} disabled={rows.length === 0}>
+              ⇩ Export CSV
+            </Button>
+            <Button variant="secondary" onClick={reload} disabled={loading}>
+              {loading ? <Spinner label="Refreshing" /> : "↻"} Refresh
+            </Button>
+          </div>
         }
       >
         <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
