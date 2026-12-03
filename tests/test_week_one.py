@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import create_app
 from ml.data import FEATURES, generate_sample_data, load_and_prepare_data, shipment_features
+from ml.data import main as data_main
 from ml.train_model import train_model
 
 
@@ -20,6 +21,18 @@ def test_sample_data_is_reproducible_and_targets_are_derived(tmp_path):
     assert prepared["is_delayed"].equals((prepared["days_late"] > 0).astype(int))
     assert set(prepared["is_delayed"]) == {0, 1}
     assert "actual_delivery_date" not in FEATURES
+
+
+def test_data_cli_regenerates_sample_csv(tmp_path, capsys):
+    out = tmp_path / "nested" / "generated.csv"
+    frame = data_main(["--rows", "50", "--seed", "7", "--out", str(out)])
+    assert len(frame) == 50
+    expected = tmp_path / "expected.csv"
+    generate_sample_data(expected, rows=50, seed=7)
+    assert out.read_text() == expected.read_text()
+    assert "Wrote 50 shipments" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        data_main(["--rows", "5", "--out", str(tmp_path / "too_small.csv")])
 
 
 def test_data_cleaning_deduplicates_and_rejects_bad_cost(tmp_path):

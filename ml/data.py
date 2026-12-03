@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -157,3 +158,21 @@ def shipment_features(record: dict) -> pd.DataFrame:
         ],
         columns=FEATURES,
     )
+
+
+def main(argv: list[str] | None = None) -> pd.DataFrame:
+    parser = argparse.ArgumentParser(description="Regenerate the reproducible sample shipment CSV.")
+    parser.add_argument("--rows", type=int, default=600, help="number of shipments to generate (>= 20)")
+    parser.add_argument("--seed", type=int, default=42, help="random seed")
+    parser.add_argument("--out", type=Path, default=DATA_PATH, help="output CSV path")
+    args = parser.parse_args(argv)
+    try:
+        frame = generate_sample_data(args.out, rows=args.rows, seed=args.seed)
+    except ValueError as error:
+        parser.error(str(error))
+    print(f"Wrote {len(frame)} shipments to {args.out}")
+    return frame
+
+
+if __name__ == "__main__":
+    main()
