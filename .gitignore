@@ -18,3 +18,12 @@ frontend/.vercel/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local environment & runtime state
+.venv/
+.pytest_cache/
+data/*.db
+data/*.db-journal
+ml/artifacts/
+frontend/next-env.d.ts
+frontend/AGENTS.md

@@ -1,72 +1,137 @@
-SupplyPrescript — Closed-Loop Prescriptive Analytics
+# SupplyPrescript — Closed-Loop Prescriptive Analytics
 
+> From *"What will happen?"* to *"What should we do?"* — and *"Did it work?"*
 
+Predictive supply-chain analytics usually stop at a warning: *"this microchip shipment will be
+14 days late."* The operator still has to work out what to do, and the dashboard never learns
+whether that decision paid off.
 
-#SupplyPrescript predicts shipment delays using a Random Forest model and recommends actions based on predicted risk.
+**SupplyPrescript** closes the loop:
 
+1. **Predict** – an XGBoost classifier estimates the probability of a delay and an XGBoost
+   regressor estimates how many days late the shipment will be.
+2. **Prescribe** – a SciPy mixed-integer linear program computes the **3 best alternative
+   actions** (air freight, secondary supplier, split shipment, expedited customs, or accept the
+   delay) under hard **budget**, **max-delay** and **capacity** constraints.
+3. **Decide & write back** – the logistics manager clicks **Execute Decision** in the dashboard;
+   the decision is `INSERT`ed into the operational database.
+4. **Evaluate** – once the outcome is known, the system compares the predicted cost with the
+   actual one (e.g. air freight was estimated at $15k but really cost $18k), records the
+   **Decision ROI**, and adjusts the optimizer's cost weights.
+5. **Learn** – the discrepancies automatically trigger **re-training** of the model on the
+   realised outcomes.
 
+```
+ shipments ──► XGBoost (P(delay), days) ──► SciPy MILP solver ──► 3 options (cost vs speed)
+     ▲                                          ▲                          │
+     │                               calibrated cost weights        Execute Decision
+     │                                          │                          ▼
+  retrain ◄── feedback rows ◄── closed-loop evaluation ◄── outcomes ◄── decisions (write-back)
+```
 
-## Features
+## Tech stack
 
-\- Manual shipment data entry
+| Layer | Technology |
+|---|---|
+| Predictive model | XGBoost (classifier + regressor), scikit-learn pipelines |
+| Prescriptive solver | SciPy `milp` (mixed-integer linear programming) |
+| Write-back API | FastAPI + SQLite operational database |
+| Closed loop | Outcome evaluation, EMA cost calibration, automatic retraining |
+| Operational dashboard | Next.js 16, React 19, Tailwind CSS v4 |
+| Tests | pytest (ML engine, optimization audit, write-back, closed loop, API) |
 
- Random Forest delay prediction
+## Project structure
 
-\- FastAPI backend
+```
+ml/
+  data.py             reproducible mock shipment data, cleaning, feature building
+  train_model.py      trains classifier + regressor, saves the model bundle & metrics
+  predict.py          loads the bundle and scores shipments
+  optimizer.py        prescriptive MILP solver (top-3 plans, hard budget constraint)
+backend/
+  db.py               SQLite schema: shipments, prescriptions, decisions, feedback, calibration, model_runs
+  closed_loop.py      outcome evaluation, cost calibration, ROI analytics, retrain trigger
+  main.py             FastAPI application (REST API)
+frontend/             Next.js operational dashboard
+data/sample_shipments.csv   600 fictional historical shipments
+docs/API.md           module & HTTP API contract
+tests/                pytest suite
+```
 
-\- Next.js dashboard
+## Getting started
 
-\- Risk-based recommendations
+### 1. Backend
 
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
 
+python -m ml.train_model                        # train the model -> ml/artifacts/
+uvicorn backend.main:app --port 8001 --reload   # start the API
+```
 
-\## Project Structure
+- API docs (Swagger): http://127.0.0.1:8001/docs
+- The SQLite database `data/supplyprescript.db` is created and seeded automatically on startup.
 
-\- backend/ — API and ML training scripts
+### 2. Frontend
 
-\- data/ — Shipment dataset
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-\- models/ — Trained model
+Dashboard: http://localhost:3000 (set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` if the API
+is not on `http://127.0.0.1:8001`).
 
-\- frontend/ — Next.js dashboard
+### 3. Tests
 
+```bash
+python -m pytest -q
+```
 
+## Using the dashboard
 
-\## Run Backend
+1. **Risk Queue** – shipments ranked by predicted delay probability; pick a risky one.
+2. **Prescriptions** – set the budget, maximum acceptable delay, daily delay penalty and order
+   value, then generate the three optimal options. Each card shows action spend, residual delay,
+   days saved and total cost against the "do nothing" baseline.
+3. **Execute Decision** – writes the chosen option back to the database.
+4. **Decision Log** – all decisions with estimated vs actual cost; enter real outcomes manually.
+5. **Closed Loop / Decision ROI** – run the evaluation, watch the cost multipliers adapt,
+   see how often the AI's recommendations produced positive outcomes, and inspect the model's
+   retraining history.
 
-Install dependencies:
+The closed loop can also be run from the command line: `python -m backend.closed_loop`.
 
+## Week-wise plan coverage
 
+| Week | ML & optimization engine | Operational UI & write-back |
+|---|---|---|
+| 1 | XGBoost delay classifier + delay-days regressor on mock historical data (`ml/train_model.py`) | Next.js app connected to the operational database via FastAPI |
+| 2 | Budget / delay / capacity constraints, SciPy MILP generating the 3 best actions (`ml/optimizer.py`) | Prescription cards showing the cost-vs-speed trade-off |
+| Mid review | **Optimization audit**: 200 randomised scenarios prove no option ever exceeds the hard budget (`tests/test_ml_engine.py`) | **Write-back check**: *Execute Decision* performs an `INSERT`, verified directly in SQLite (`tests/test_backend.py`) |
+| 3 | Closed-loop evaluation of predicted vs actual cost (`backend/closed_loop.py`) | Decision ROI analytics view |
+| 4 | Discrepancies automatically trigger XGBoost re-training (`model_runs` history) | Polished end-to-end workflow: the analyst actively takes part instead of just watching |
 
-&#x20;   python -m pip install -r backend/requirements.txt
+## Model performance
 
+Trained on 600 synthetic shipments (25% held out for testing):
 
+| Metric | Value |
+|---|---|
+| Classifier ROC-AUC | 0.76 |
+| Classifier accuracy | 0.77 |
+| Regressor MAE (days late) | 1.03 days |
 
-Start the API from the repository root:
+The delays are generated as a noisy random process, so ~0.76 AUC is close to the best any model
+can reach on this data (a tuned logistic regression scores about the same in cross-validation).
 
+## Notes
 
-
-&#x20;   python -m uvicorn main:app --app-dir backend --port 8001
-
-
-
-API documentation: http://127.0.0.1:8001/docs
-
-
-
-\## Run Frontend
-
-Open another terminal:
-
-
-
-&#x20;   cd frontend
-
-&#x20;   npm install
-
-&#x20;   npm run dev
-
-
-
-Dashboard: http://localhost:3000
-
+- The data is fictional and generated by `ml/data.py` with a fixed seed.
+- The actual outcomes used by the closed loop are simulated by a deterministic model whose hidden
+  "true" costs differ from the estimates (e.g. air freight really costs ~1.2x), so the
+  learning behaviour can be demonstrated end to end. Real outcomes can be entered through
+  `POST /api/decisions/{id}/outcome`.
