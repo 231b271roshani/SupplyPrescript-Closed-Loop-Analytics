@@ -221,16 +221,20 @@ def create_app(
         offset: int = Query(0, ge=0),
         supplier: str | None = Query(None, max_length=64),
         shipping_method: str | None = Query(None, max_length=64),
+        risk_level: Literal["low", "medium", "high"] | None = None,
         conn: sqlite3.Connection = Depends(get_conn),
     ) -> list[dict]:
         rows = db.list_shipments(conn, limit, offset, supplier, shipping_method)
         response.headers["X-Total-Count"] = str(db.count_shipments(conn, supplier, shipping_method))
         bundle = models.get()
         predictions = _predict_records(bundle, rows) if bundle else [{} for _ in rows]
-        return [
+        result = [
             {**_public_shipment(row), **{k: pred.get(k) for k in PREDICTION_KEYS}}
             for row, pred in zip(rows, predictions)
         ]
+        if risk_level is not None:  # applied to the requested page, after scoring
+            result = [r for r in result if r["risk_level"] == risk_level]
+        return result
 
     @app.get("/api/shipments/{shipment_id}")
     def shipment_detail(shipment_id: str, conn: sqlite3.Connection = Depends(get_conn)) -> dict:

@@ -75,6 +75,11 @@ def test_health_and_shipment_listing(env):
     air = client.get("/api/shipments", params={"shipping_method": "Air", "supplier": "DeltaSource"}).json()
     assert {(r["supplier"], r["shipping_method"]) for r in air} <= {("DeltaSource", "Air")}
     assert client.get("/api/shipments", params={"limit": 1}).headers["X-Total-Count"] == "160"
+    everything = client.get("/api/shipments", params={"limit": 160}).json()
+    for level in ("low", "medium", "high"):
+        subset = client.get("/api/shipments", params={"limit": 160, "risk_level": level}).json()
+        assert subset == [r for r in everything if r["risk_level"] == level]
+    assert client.get("/api/shipments", params={"risk_level": "extreme"}).status_code == 422
     detail = client.get("/api/shipments/SP-00003").json()
     assert detail["risk_level"] in {"low", "medium", "high"}
     assert detail["expected_delay_days"] >= 0
