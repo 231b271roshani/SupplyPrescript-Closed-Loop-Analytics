@@ -1,0 +1,13 @@
+[project]
+name = "supplyprescript"
+version = "2.0.0"
+description = "Closed-loop prescriptive analytics for supply-chain delays"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = [
+    # starlette's TestClient still references a deprecated anyio alias
+    "ignore:The anyio.abc.BlockingPortal alias is deprecated:DeprecationWarning",
+]
