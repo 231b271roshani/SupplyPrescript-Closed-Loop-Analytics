@@ -8,13 +8,13 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from typing import Iterator
+from typing import Annotated, Iterator
 
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from backend import closed_loop, db
 from ml.data import shipment_features
@@ -32,11 +32,13 @@ HIDDEN_SHIPMENT_FIELDS = {"actual_delivery_date"}  # post-outcome field, never s
 
 # --------------------------------------------------------------------------- request bodies
 
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+
 
 class ShipmentInput(BaseModel):
-    supplier: str
-    product: str
-    shipping_method: str
+    supplier: Name
+    product: Name
+    shipping_method: Name
     order_date: date
     promised_delivery_date: date
     shipping_cost: float = Field(ge=0)

@@ -85,6 +85,9 @@ def test_predict_endpoint(env):
     assert isinstance(result["is_delayed"], bool)
     bad = dict(body, promised_delivery_date="2024-12-01")
     assert client.post("/api/predict", json=bad).status_code == 422
+    assert client.post("/api/predict", json=dict(body, supplier="   ")).status_code == 422
+    padded = client.post("/api/predict", json=dict(body, supplier="  DeltaSource  ")).json()
+    assert padded == result
 
 
 def test_prescriptions_respect_budget_and_are_stored(env):
