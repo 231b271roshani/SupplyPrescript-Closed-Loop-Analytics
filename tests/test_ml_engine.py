@@ -6,7 +6,7 @@ import pytest
 
 from ml.data import FEATURES, generate_sample_data, load_and_prepare_data
 from ml.optimizer import ACTIONS, Constraints, baseline_cost, prescribe
-from ml.predict import load_bundle, predict
+from ml.predict import HIGH_RISK_THRESHOLD, LOW_RISK_THRESHOLD, _risk_level, load_bundle, predict
 from ml.train_model import train_model
 
 ACTION_KEYS = {"air_freight", "secondary_supplier", "split_shipment", "expedite_customs", "delay_launch"}
@@ -86,6 +86,15 @@ def test_predict_missing_feature_columns_raises_value_error(trained):
     frame = load_and_prepare_data(data_path)[FEATURES].drop(columns=["shipping_cost", "supplier"])
     with pytest.raises(ValueError, match="missing required columns: supplier, shipping_cost"):
         predict(bundle, frame)
+
+
+def test_risk_level_threshold_boundaries():
+    assert _risk_level(0.0) == "low"
+    assert _risk_level(LOW_RISK_THRESHOLD - 1e-9) == "low"
+    assert _risk_level(LOW_RISK_THRESHOLD) == "medium"
+    assert _risk_level(HIGH_RISK_THRESHOLD - 1e-9) == "medium"
+    assert _risk_level(HIGH_RISK_THRESHOLD) == "high"
+    assert _risk_level(1.0) == "high"
 
 
 def test_actions_and_baseline():
