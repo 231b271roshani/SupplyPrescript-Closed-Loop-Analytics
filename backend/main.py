@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 import sqlite3
 import threading
 from contextlib import asynccontextmanager
@@ -28,6 +29,14 @@ MODEL_PATH = BASE_DIR / "ml" / "artifacts" / "delay_model.joblib"
 MISSING_MODEL_DETAIL = "Model not trained yet. Run: python -m ml.train_model"
 PREDICTION_KEYS = ["delay_probability", "is_delayed", "predicted_delay_days", "expected_delay_days", "risk_level"]
 HIDDEN_SHIPMENT_FIELDS = {"actual_delivery_date"}  # post-outcome field, never shown before the fact
+DEFAULT_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+
+def cors_origins() -> list[str]:
+    """Allowed dashboard origins: comma-separated SUPPLYPRESCRIPT_CORS_ORIGINS, else localhost:3000."""
+    raw = os.environ.get("SUPPLYPRESCRIPT_CORS_ORIGINS", "")
+    origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+    return origins or list(DEFAULT_CORS_ORIGINS)
 
 
 # --------------------------------------------------------------------------- request bodies
@@ -174,7 +183,7 @@ def create_app(
     )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+        allow_origins=cors_origins(),
         allow_methods=["*"],
         allow_headers=["*"],
         expose_headers=["X-Total-Count"],

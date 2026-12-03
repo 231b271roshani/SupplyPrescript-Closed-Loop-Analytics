@@ -323,3 +323,21 @@ def test_endpoints_return_503_without_model(tmp_path, trained):
             assert "python -m ml.train_model" in response.json()["detail"]
         assert client.get("/api/model").json() == {"version": None, "metrics": None, "runs": []}
         assert client.get("/api/shipments/unknown").status_code == 404
+
+
+def test_cors_origins_come_from_environment(monkeypatch, tmp_path, trained):
+    from backend.main import DEFAULT_CORS_ORIGINS, cors_origins
+
+    monkeypatch.delenv("SUPPLYPRESCRIPT_CORS_ORIGINS", raising=False)
+    assert cors_origins() == DEFAULT_CORS_ORIGINS
+    monkeypatch.setenv("SUPPLYPRESCRIPT_CORS_ORIGINS", " https://ops.example.com/ , http://localhost:4000,")
+    assert cors_origins() == ["https://ops.example.com", "http://localhost:4000"]
+
+    data_path, model_path = trained
+    app = create_app(tmp_path / "ops.db", data_path, model_path)
+    with TestClient(app) as client:
+        headers = {"Origin": "https://ops.example.com", "Access-Control-Request-Method": "GET"}
+        allowed = client.options("/api/health", headers=headers)
+        assert allowed.headers["access-control-allow-origin"] == "https://ops.example.com"
+        blocked = client.options("/api/health", headers={**headers, "Origin": "http://localhost:3000"})
+        assert "access-control-allow-origin" not in blocked.headers
