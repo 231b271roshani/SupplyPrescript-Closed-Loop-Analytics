@@ -7,6 +7,7 @@ import pytest
 from ml.data import FEATURES, generate_sample_data, load_and_prepare_data
 from ml.optimizer import ACTIONS, Constraints, baseline_cost, prescribe
 from ml.predict import HIGH_RISK_THRESHOLD, LOW_RISK_THRESHOLD, _risk_level, load_bundle, predict
+from ml.train_model import main as train_main
 from ml.train_model import train_model
 
 ACTION_KEYS = {"air_freight", "secondary_supplier", "split_shipment", "expedite_customs", "delay_launch"}
@@ -55,6 +56,17 @@ def test_extra_feedback_rows_are_added_to_training(trained, tmp_path):
     assert metrics["train_rows"] == base["train_rows"] + 15
     assert metrics["test_rows"] == base["test_rows"]
     assert metrics["trigger"] == "feedback"
+
+
+def test_train_cli_writes_artifacts_to_given_paths(tmp_path, capsys):
+    data_path = tmp_path / "cli.csv"
+    artifact_dir = tmp_path / "cli_artifacts"
+    generate_sample_data(data_path, rows=120)
+    metrics = train_main(["--data", str(data_path), "--artifacts", str(artifact_dir), "--trigger", "cli"])
+    assert metrics["trigger"] == "cli"
+    assert (artifact_dir / "delay_model.joblib").is_file()
+    assert json.loads((artifact_dir / "metrics.json").read_text()) == metrics
+    assert json.loads(capsys.readouterr().out) == metrics
 
 
 def test_load_bundle_missing_raises(tmp_path):

@@ -8,6 +8,7 @@ Two XGBoost models are trained and saved together as a dict bundle:
 
 from __future__ import annotations
 
+import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -188,5 +189,16 @@ def train_model(
     return metrics
 
 
+def main(argv: list[str] | None = None) -> dict:
+    parser = argparse.ArgumentParser(description="Train the shipment delay models and write the bundle + metrics.")
+    parser.add_argument("--data", type=Path, default=DATA_PATH, help="shipment CSV (generated if missing)")
+    parser.add_argument("--artifacts", type=Path, default=ARTIFACT_DIR, help="output directory for model + metrics")
+    parser.add_argument("--trigger", default="manual", help="label recorded in the metrics' trigger field")
+    args = parser.parse_args(argv)
+    metrics = train_model(args.data, args.artifacts, trigger=args.trigger)
+    print(json.dumps(metrics, indent=2))
+    return metrics
+
+
 if __name__ == "__main__":
-    print(json.dumps(train_model(), indent=2))
+    main()
