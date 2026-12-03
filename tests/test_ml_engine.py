@@ -80,6 +80,14 @@ def test_predict_outputs_keys_and_ranges(trained):
     assert predict(bundle, frame.head(0)) == []
 
 
+def test_predict_missing_feature_columns_raises_value_error(trained):
+    data_path, artifact_dir, _ = trained
+    bundle = load_bundle(artifact_dir / "delay_model.joblib")
+    frame = load_and_prepare_data(data_path)[FEATURES].drop(columns=["shipping_cost", "supplier"])
+    with pytest.raises(ValueError, match="missing required columns: supplier, shipping_cost"):
+        predict(bundle, frame)
+
+
 def test_actions_and_baseline():
     assert set(ACTIONS) == ACTION_KEYS
     assert ACTIONS["air_freight"].cost(100000) == pytest.approx(15000)

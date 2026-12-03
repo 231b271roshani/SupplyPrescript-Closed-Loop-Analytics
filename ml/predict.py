@@ -38,6 +38,9 @@ def predict(bundle: dict, features: pd.DataFrame) -> list[dict]:
     if len(features) == 0:
         return []
     columns = bundle.get("features", FEATURES)
+    missing = [column for column in columns if column not in features.columns]
+    if missing:
+        raise ValueError(f"Feature frame is missing required columns: {', '.join(missing)}")
     frame = features[columns]
     probabilities = np.clip(bundle["classifier"].predict_proba(frame)[:, 1].astype(float), 0.0, 1.0)
     days = np.clip(bundle["regressor"].predict(frame).astype(float), 0.0, None)
