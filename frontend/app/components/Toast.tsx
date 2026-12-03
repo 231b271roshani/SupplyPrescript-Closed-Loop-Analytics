@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface ToastMessage {
   id: number;
@@ -22,16 +22,34 @@ export function Toasts({ toasts, onDismiss }: { toasts: ToastMessage[]; onDismis
   );
 }
 
+const DISMISS_MS = { success: 7000, error: 12000 } as const;
+
 function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: (id: number) => void }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const paused = hovered || focused;
+  const remaining = useRef<number>(DISMISS_MS[toast.kind]);
+
   useEffect(() => {
-    const id = window.setTimeout(() => onDismiss(toast.id), 7000);
-    return () => window.clearTimeout(id);
-  }, [toast.id, onDismiss]);
+    if (paused) return;
+    const started = Date.now();
+    const id = window.setTimeout(() => onDismiss(toast.id), remaining.current);
+    return () => {
+      window.clearTimeout(id);
+      remaining.current = Math.max(0, remaining.current - (Date.now() - started));
+    };
+  }, [paused, toast.id, onDismiss]);
 
   const ok = toast.kind === "success";
   return (
     <div
       role={ok ? "status" : "alert"}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+      }}
       className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border p-4 shadow-2xl ${
         ok ? "border-emerald-500/50 bg-slate-900 text-emerald-50" : "border-red-500/50 bg-slate-900 text-red-50"
       }`}
