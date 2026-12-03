@@ -178,9 +178,15 @@ export function DecisionLog({
                       {d.savings === null ? "—" : `${d.savings >= 0 ? "+" : "−"}${fmtUsd(Math.abs(d.savings))}`}
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => pick(d)}>
-                        {d.status === "pending" ? "Enter outcome" : "Correct"}
-                      </Button>
+                      {d.status === "pending" ? (
+                        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => pick(d)}>
+                          Enter outcome
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-slate-500" title="Each decision accepts one outcome">
+                          {d.outcome_source === "manual" ? "Entered" : "Simulated"}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -195,12 +201,12 @@ export function DecisionLog({
         subtitle="Manually enter what the decision really cost. Realised total = actual spend + actual delay × daily penalty."
       >
         <form id="outcome-form" onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Decision" htmlFor="o-decision" hint={filter === "evaluated" ? "showing evaluated" : `${pending.length} pending`}>
+          <Field label="Decision" htmlFor="o-decision" hint={`${pending.length} pending`}>
             <select id="o-decision" className={inputClass} value={targetId} onChange={(e) => setTargetId(e.target.value)}>
               <option value="">Select decision…</option>
-              {(data ?? []).map((d) => (
+              {pending.map((d) => (
                 <option key={d.decision_id} value={d.decision_id}>
-                  #{d.decision_id} · {d.shipment_id} · {d.label} ({d.status})
+                  #{d.decision_id} · {d.shipment_id} · {d.label}
                 </option>
               ))}
             </select>
