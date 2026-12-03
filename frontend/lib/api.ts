@@ -17,6 +17,28 @@ export interface Health {
   status: string;
   model_loaded: boolean;
   model_version: string | null;
+  shipments?: number;
+  pending_decisions?: number;
+}
+
+export interface ShipmentFilters {
+  supplier?: string;
+  shipping_method?: string;
+  risk_level?: RiskLevel;
+}
+
+export type DecisionStatus = "pending" | "evaluated";
+
+export interface ActionInfo {
+  key: ActionKey | string;
+  label: string;
+  description: string;
+  fixed_cost: number;
+  order_value_rate: number;
+  delay_reduction: number;
+  flat_days_saved: number;
+  capacity: number;
+  cost_multiplier: number;
 }
 
 export interface Shipment {
@@ -95,7 +117,7 @@ export interface DecisionRecord {
   baseline_cost: number;
   followed_recommendation: boolean;
   decided_by: string | null;
-  status: "pending" | "evaluated";
+  status: DecisionStatus;
   created_at: string;
   actual_cost: number | null;
   actual_delay_days: number | null;
@@ -259,6 +281,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (response.status === 404) {
       throw new ApiError(detail || "Not found.", 404);
     }
+    if (response.status === 409) {
+      throw new ApiError(`Conflict: ${detail || "this resource was already updated."}`, 409);
+    }
     if (response.status === 422) {
       throw new ApiError(`Invalid input: ${detail || "check the form values."}`, 422);
     }
@@ -276,8 +301,11 @@ const post = <T>(path: string, body?: unknown) =>
 
 export const api = {
   health: () => request<Health>("/api/health"),
-  shipments: (limit = 50, offset = 0) =>
-    request<Shipment[]>(`/api/shipments?limit=${limit}&offset=${offset}`),
+  shipments: (limit = 50, offset = 0, filters: ShipmentFilters = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    for (const [k, v] of Object.entries(filters)) if (v) params.set(k, v);
+    return request<Shipment[]>(`/api/shipments?${params.toString()}`);
+  },
   shipment: (id: string) => request<Shipment>(`/api/shipments/${encodeURIComponent(id)}`),
   prescribe: (id: string, constraints: Partial<Constraints>) =>
     post<PrescriptionResponse>(`/api/shipments/${encodeURIComponent(id)}/prescriptions`, constraints),
@@ -287,7 +315,10 @@ export const api = {
       option_rank: optionRank,
       ...(decidedBy ? { decided_by: decidedBy } : {}),
     }),
-  decisions: () => request<DecisionRecord[]>("/api/decisions"),
+  decisions: (status?: DecisionStatus) =>
+    request<DecisionRecord[]>(status ? `/api/decisions?status=${status}` : "/api/decisions"),
+  decision: (id: number) => request<DecisionRecord>(`/api/decisions/${id}`),
+  actions: () => request<ActionInfo[]>("/api/actions"),
   recordOutcome: (decisionId: number, actualCost: number, actualDelayDays: number) =>
     post<DecisionRecord>(`/api/decisions/${decisionId}/outcome`, {
       actual_cost: actualCost,
