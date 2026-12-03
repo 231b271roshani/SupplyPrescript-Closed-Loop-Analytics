@@ -292,8 +292,14 @@ def get_decision(conn: sqlite3.Connection, decision_id: int) -> dict | None:
     return _decision_record(row) if row else None
 
 
-def list_decisions(conn: sqlite3.Connection) -> list[dict]:
-    rows = conn.execute("SELECT * FROM decisions ORDER BY created_at DESC, decision_id DESC").fetchall()
+def list_decisions(conn: sqlite3.Connection, status: str | None = None) -> list[dict]:
+    """All decisions, newest first; optionally only those with the given ``status``."""
+    if status is None:
+        rows = conn.execute("SELECT * FROM decisions ORDER BY created_at DESC, decision_id DESC").fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM decisions WHERE status = ? ORDER BY created_at DESC, decision_id DESC", (status,)
+        ).fetchall()
     return [_decision_record(r) for r in rows]
 
 

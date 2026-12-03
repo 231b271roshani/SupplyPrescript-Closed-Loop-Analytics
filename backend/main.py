@@ -8,7 +8,7 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Iterator
+from typing import Annotated, Iterator, Literal
 
 import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -294,8 +294,11 @@ def create_app(
         return db.get_decision(conn, decision_id)
 
     @app.get("/api/decisions")
-    def decisions(conn: sqlite3.Connection = Depends(get_conn)) -> list[dict]:
-        return db.list_decisions(conn)
+    def decisions(
+        status: Literal["pending", "evaluated"] | None = None,
+        conn: sqlite3.Connection = Depends(get_conn),
+    ) -> list[dict]:
+        return db.list_decisions(conn, status)
 
     @app.get("/api/decisions/{decision_id}")
     def decision_detail(decision_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> dict:

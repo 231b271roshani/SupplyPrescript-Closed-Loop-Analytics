@@ -164,6 +164,11 @@ def test_manual_outcome_entry(env):
         assert conn.execute("SELECT status, actual_cost FROM decisions").fetchone() == ("evaluated", 1000.0)
         assert conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0] == 1
 
+    evaluated = client.get("/api/decisions", params={"status": "evaluated"}).json()
+    assert [d["decision_id"] for d in evaluated] == [decision["decision_id"]]
+    assert client.get("/api/decisions", params={"status": "pending"}).json() == []
+    assert client.get("/api/decisions", params={"status": "bogus"}).status_code == 422
+
     # A second outcome for the same decision is rejected and changes nothing.
     again = client.post(
         f"/api/decisions/{decision['decision_id']}/outcome",
