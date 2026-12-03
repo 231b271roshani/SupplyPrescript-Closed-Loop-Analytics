@@ -297,6 +297,13 @@ def create_app(
     def decisions(conn: sqlite3.Connection = Depends(get_conn)) -> list[dict]:
         return db.list_decisions(conn)
 
+    @app.get("/api/decisions/{decision_id}")
+    def decision_detail(decision_id: int, conn: sqlite3.Connection = Depends(get_conn)) -> dict:
+        record = db.get_decision(conn, decision_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"Decision {decision_id} not found")
+        return record
+
     @app.post("/api/decisions/{decision_id}/outcome")
     def decision_outcome(
         decision_id: int, body: OutcomeInput, conn: sqlite3.Connection = Depends(get_conn)

@@ -138,6 +138,8 @@ def test_write_back_check_decision_is_inserted(env):
         option["action_cost"],
     )
     assert client.get("/api/decisions").json()[0]["decision_id"] == record["decision_id"]
+    assert client.get(f"/api/decisions/{record['decision_id']}").json() == record
+    assert client.get("/api/decisions/999").status_code == 404
 
 
 def test_manual_outcome_entry(env):
