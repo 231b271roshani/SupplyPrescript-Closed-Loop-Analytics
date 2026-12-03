@@ -204,12 +204,14 @@ def create_app(
         return HOME_PAGE
 
     @app.get("/api/health")
-    def health() -> dict:
+    def health(conn: sqlite3.Connection = Depends(get_conn)) -> dict:
         bundle = models.get()
         return {
             "status": "ok",
             "model_loaded": bundle is not None,
             "model_version": bundle.get("version") if bundle else None,
+            "shipments": db.count_shipments(conn),
+            "pending_decisions": len(db.pending_decisions(conn)),
         }
 
     # ------------------------------------------------------------------ shipments

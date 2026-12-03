@@ -65,6 +65,7 @@ def test_health_and_shipment_listing(env):
     client, _ = env
     health = client.get("/api/health").json()
     assert health["status"] == "ok" and health["model_loaded"] is True and health["model_version"]
+    assert health["shipments"] == 160 and health["pending_decisions"] == 0
     rows = client.get("/api/shipments", params={"limit": 5, "offset": 2}).json()
     assert [r["shipment_id"] for r in rows] == [f"SP-{i:05d}" for i in range(3, 8)]
     assert {"delay_probability", "predicted_delay_days", "risk_level"} <= set(rows[0])
