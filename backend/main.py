@@ -252,6 +252,18 @@ def create_app(
 
     # ------------------------------------------------------------------ prescriptions & decisions
 
+    @app.get("/api/actions")
+    def actions(conn: sqlite3.Connection = Depends(get_conn)) -> list[dict]:
+        """Mitigation catalog the optimizer chooses from, with the current cost multipliers."""
+        multipliers = db.calibration_multipliers(conn)
+        return [
+            {
+                **dataclasses.asdict(action),
+                "cost_multiplier": multipliers.get(key, 1.0),
+            }
+            for key, action in ACTIONS.items()
+        ]
+
     @app.post("/api/shipments/{shipment_id}/prescriptions")
     def create_prescription(
         shipment_id: str,

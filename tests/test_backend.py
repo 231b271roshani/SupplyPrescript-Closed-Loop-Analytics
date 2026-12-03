@@ -85,6 +85,18 @@ def test_health_and_shipment_listing(env):
     assert detail["expected_delay_days"] >= 0
 
 
+def test_action_catalog(env):
+    client, _ = env
+    catalog = client.get("/api/actions").json()
+    assert [a["key"] for a in catalog] == [
+        "air_freight", "secondary_supplier", "split_shipment", "expedite_customs", "delay_launch",
+    ]
+    air = catalog[0]
+    assert air["label"] == "Air Freight" and air["fixed_cost"] == 15000.0
+    assert air["cost_multiplier"] == 1.0
+    assert all(0 < a["capacity"] <= 1 for a in catalog)
+
+
 def test_predict_endpoint(env):
     client, _ = env
     body = {
