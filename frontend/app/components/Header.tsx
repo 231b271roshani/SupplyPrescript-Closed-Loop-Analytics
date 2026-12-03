@@ -56,6 +56,22 @@ export function Header({
           <div className="flex flex-wrap items-center gap-2 text-xs" aria-live="polite">
             <StatusPill {...apiStatus} title={API_BASE_URL} />
             {modelStatus && <StatusPill {...modelStatus} />}
+            {typeof health.data?.shipments === "number" && (
+              <StatusPill
+                color="#22d3ee"
+                icon="■"
+                text={`${health.data.shipments.toLocaleString()} shipments`}
+                title="Shipments in the database"
+              />
+            )}
+            {typeof health.data?.pending_decisions === "number" && (
+              <StatusPill
+                color={health.data.pending_decisions > 0 ? STATUS.warning : STATUS.good}
+                icon="●"
+                text={`${health.data.pending_decisions.toLocaleString()} pending`}
+                title="Decisions awaiting an outcome"
+              />
+            )}
             <button
               type="button"
               onClick={reload}
