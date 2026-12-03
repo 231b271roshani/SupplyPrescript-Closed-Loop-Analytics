@@ -143,8 +143,14 @@ Trained on 600 synthetic shipments (25% held out for testing):
 | Classifier accuracy | 0.77 |
 | Regressor MAE (days late) | 1.03 days |
 
-The delays are generated as a noisy random process, so ~0.76 AUC is close to the best any model
-can reach on this data (a tuned logistic regression scores about the same in cross-validation).
+The delays are generated as a noisy random process, so no model can be perfect: an "oracle" that
+knows the true delay probabilities used by `ml/data.py` reaches about 0.86 ROC-AUC on the same test
+split. The remaining gap of ~0.09 comes mostly from the small training set (450 rows).
+
+Recall at the default 0.5 threshold is low (0.23): few shipments have a true delay probability
+above 0.5, so even the oracle only reaches 0.29 recall there. Lowering the threshold to 0.3 raises
+the model's recall to about 0.63 at ~0.49 precision; threshold tuning or `scale_pos_weight` are the
+natural next steps.
 
 ## Configuration
 
