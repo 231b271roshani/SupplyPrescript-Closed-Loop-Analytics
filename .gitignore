@@ -27,3 +27,6 @@ data/*.db-journal
 ml/artifacts/
 frontend/next-env.d.ts
 frontend/AGENTS.md
+
+# TypeScript incremental build info
+*.tsbuildinfo
