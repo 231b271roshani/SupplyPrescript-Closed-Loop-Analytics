@@ -115,6 +115,10 @@ CREATE TABLE IF NOT EXISTS model_runs (
 
 CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status);
 CREATE INDEX IF NOT EXISTS idx_prescriptions_shipment ON prescriptions(shipment_id);
+CREATE INDEX IF NOT EXISTS idx_decisions_prescription ON decisions(prescription_id);
+CREATE INDEX IF NOT EXISTS idx_decisions_shipment ON decisions(shipment_id);
+CREATE INDEX IF NOT EXISTS idx_feedback_decision ON feedback(decision_id);
+CREATE INDEX IF NOT EXISTS idx_shipments_supplier ON shipments(supplier COLLATE NOCASE);
 """
 
 

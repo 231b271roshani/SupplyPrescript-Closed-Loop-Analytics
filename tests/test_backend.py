@@ -341,3 +341,13 @@ def test_cors_origins_come_from_environment(monkeypatch, tmp_path, trained):
         assert allowed.headers["access-control-allow-origin"] == "https://ops.example.com"
         blocked = client.options("/api/health", headers={**headers, "Origin": "http://localhost:3000"})
         assert "access-control-allow-origin" not in blocked.headers
+
+
+def test_schema_indexes_exist(env):
+    _, database_path = env
+    with sqlite3.connect(database_path) as conn:
+        names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    assert {
+        "idx_decisions_status", "idx_prescriptions_shipment", "idx_decisions_prescription",
+        "idx_decisions_shipment", "idx_feedback_decision", "idx_shipments_supplier",
+    } <= names
