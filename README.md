@@ -65,7 +65,7 @@ tests/                pytest suite
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt          # add -dev.txt for the test tools
 
 python -m ml.train_model                        # train the model -> ml/artifacts/
 uvicorn backend.main:app --port 8001 --reload   # start the API
@@ -88,6 +88,7 @@ is not on `http://127.0.0.1:8001`).
 ### 3. Tests
 
 ```bash
+pip install -r requirements-dev.txt   # pytest + httpx
 python -m pytest -q
 ```
 
