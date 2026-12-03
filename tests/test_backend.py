@@ -182,6 +182,13 @@ def test_not_found_and_validation_errors(env):
     assert client.post(
         "/api/decisions", json={"prescription_id": prescription["prescription_id"], "option_rank": 9}
     ).status_code == 422
+    too_long = {"prescription_id": prescription["prescription_id"], "option_rank": 1, "decided_by": "x" * 101}
+    assert client.post("/api/decisions", json=too_long).status_code == 422
+    blank = client.post(
+        "/api/decisions",
+        json={"prescription_id": prescription["prescription_id"], "option_rank": 1, "decided_by": "   "},
+    )
+    assert blank.status_code == 201 and blank.json()["decided_by"] is None
 
 
 def test_closed_loop_calibrates_air_freight_and_roi_is_consistent(env):

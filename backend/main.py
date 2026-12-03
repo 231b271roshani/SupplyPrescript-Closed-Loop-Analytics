@@ -63,7 +63,13 @@ class ConstraintsInput(BaseModel):
 class DecisionInput(BaseModel):
     prescription_id: int
     option_rank: int = Field(ge=1)
-    decided_by: str | None = None
+    decided_by: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+
+    @model_validator(mode="after")
+    def _blank_decider_is_none(self):
+        if self.decided_by == "":
+            self.decided_by = None
+        return self
 
 
 class OutcomeInput(BaseModel):
