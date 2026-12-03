@@ -73,25 +73,31 @@ prescribe(predicted_delay_days: float, delay_probability: float, constraints: Co
   whose `action_cost > budget`. Returns `[]` if nothing is feasible. Also exposes
   `baseline_cost(predicted_delay_days, delay_probability, constraints)` = cost of doing nothing.
 
-## HTTP API (FastAPI, port 8001, CORS for localhost:3000 / 127.0.0.1:3000)
+## HTTP API (FastAPI, port 8001)
+
+CORS allows `http://localhost:3000` and `http://127.0.0.1:3000` by default; set
+`SUPPLYPRESCRIPT_CORS_ORIGINS` to a comma-separated list to override. Request bodies reject
+unknown keys (**422**).
 
 `create_app(database_path: Path, data_path: Path, model_path: Path) -> FastAPI`
 Module-level `app = create_app(defaults)` so `uvicorn backend.main:app --port 8001` works.
 On startup: create tables, seed `shipments` from the CSV if empty. If the model file is missing,
 prediction endpoints return **503** with detail containing `python -m ml.train_model`.
-Unknown shipment / decision -> **404**.
+Unknown shipment / decision -> **404**. Recording a second outcome for a decision -> **409**.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/` | – | small HTML page containing the text "Shipment delay lookup" |
-| GET | `/api/health` | – | `{"status":"ok","model_loaded":bool,"model_version":str\|null}` |
-| GET | `/api/shipments?limit=50&offset=0` | – | list of shipment rows ordered by `shipment_id`, each with prediction fields (`delay_probability`, `predicted_delay_days`, `risk_level`; null if no model) |
+| GET | `/api/health` | – | `{"status":"ok","model_loaded":bool,"model_version":str\|null,"shipments":int,"pending_decisions":int}` |
+| GET | `/api/shipments?limit=50&offset=0` | – | list of shipment rows ordered by `shipment_id`, each with prediction fields (`delay_probability`, `predicted_delay_days`, `risk_level`; null if no model). Optional filters: `supplier`, `shipping_method` (case-insensitive), `risk_level` (`low`\|`medium`\|`high`, applied to the page after scoring). Header `X-Total-Count` = rows matching `supplier`/`shipping_method`. |
+| GET | `/api/actions` | – | mitigation catalogue: `[{"key","label","description","fixed_cost","order_value_rate","delay_reduction","flat_days_saved","capacity","cost_multiplier"}]` |
 | GET | `/api/shipments/{id}` | – | shipment row + `delay_probability`, `is_delayed`, `predicted_delay_days`, `expected_delay_days`, `risk_level` |
 | POST | `/api/predict` | raw shipment fields (supplier, product, shipping_method, order_date, promised_delivery_date, shipping_cost, weather_disruption, port_congestion, supplier_disruption) | prediction dict |
 | POST | `/api/shipments/{id}/prescriptions` | `{"budget","max_delay_days","daily_delay_penalty","order_value"}` (all optional) | `{"prescription_id":int,"shipment_id","prediction":{...},"constraints":{...},"baseline_cost":float,"options":[option,...]}` (stored in DB) |
 | POST | `/api/decisions` | `{"prescription_id":int,"option_rank":int,"decided_by":str?}` | **201** decision record (INSERT write-back) |
-| GET | `/api/decisions` | – | list of decision records, newest first |
-| POST | `/api/decisions/{id}/outcome` | `{"actual_cost":float,"actual_delay_days":float}` | updated decision record (manual outcome entry) |
+| GET | `/api/decisions?status=` | – | list of decision records, newest first; optional `status` = `pending`\|`evaluated` |
+| GET | `/api/decisions/{id}` | – | one decision record |
+| POST | `/api/decisions/{id}/outcome` | `{"actual_cost":float,"actual_delay_days":float}` | updated decision record (manual outcome entry); **409** if already evaluated |
 | POST | `/api/closed-loop/evaluate` | `{"force":bool}` optional | `{"evaluated":int,"calibration":{key:mult},"retrained":bool,"retrain_reason":str\|null,"metrics":dict\|null}` |
 | GET | `/api/analytics/roi` | – | see below |
 | GET | `/api/calibration` | – | `{key: {"label","multiplier","observations"}}` |
