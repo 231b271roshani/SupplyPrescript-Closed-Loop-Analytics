@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Annotated, Iterator, Literal
 
 import pandas as pd
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -177,6 +177,7 @@ def create_app(
         allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Total-Count"],
     )
     app.state.models = models
     app.state.database_path = database_path
@@ -215,11 +216,15 @@ def create_app(
 
     @app.get("/api/shipments")
     def shipments(
+        response: Response,
         limit: int = Query(50, ge=1, le=1000),
         offset: int = Query(0, ge=0),
+        supplier: str | None = Query(None, max_length=64),
+        shipping_method: str | None = Query(None, max_length=64),
         conn: sqlite3.Connection = Depends(get_conn),
     ) -> list[dict]:
-        rows = db.list_shipments(conn, limit, offset)
+        rows = db.list_shipments(conn, limit, offset, supplier, shipping_method)
+        response.headers["X-Total-Count"] = str(db.count_shipments(conn, supplier, shipping_method))
         bundle = models.get()
         predictions = _predict_records(bundle, rows) if bundle else [{} for _ in rows]
         return [

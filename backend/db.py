@@ -177,11 +177,37 @@ def seed_shipments(conn: sqlite3.Connection, csv_path: Path) -> int:
     return len(rows)
 
 
-def list_shipments(conn: sqlite3.Connection, limit: int = 50, offset: int = 0) -> list[dict]:
+def _shipment_filter(supplier: str | None, shipping_method: str | None) -> tuple[str, list]:
+    clauses, params = [], []
+    if supplier:
+        clauses.append("supplier = ? COLLATE NOCASE")
+        params.append(supplier)
+    if shipping_method:
+        clauses.append("shipping_method = ? COLLATE NOCASE")
+        params.append(shipping_method)
+    return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
+
+
+def list_shipments(
+    conn: sqlite3.Connection,
+    limit: int = 50,
+    offset: int = 0,
+    supplier: str | None = None,
+    shipping_method: str | None = None,
+) -> list[dict]:
+    where, params = _shipment_filter(supplier, shipping_method)
     rows = conn.execute(
-        "SELECT * FROM shipments ORDER BY shipment_id LIMIT ? OFFSET ?", (limit, offset)
+        f"SELECT * FROM shipments{where} ORDER BY shipment_id LIMIT ? OFFSET ?", (*params, limit, offset)
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def count_shipments(
+    conn: sqlite3.Connection, supplier: str | None = None, shipping_method: str | None = None
+) -> int:
+    where, params = _shipment_filter(supplier, shipping_method)
+    (count,) = conn.execute(f"SELECT COUNT(*) FROM shipments{where}", params).fetchone()
+    return int(count)
 
 
 def get_shipment(conn: sqlite3.Connection, shipment_id: str) -> dict | None:
